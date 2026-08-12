@@ -13,7 +13,7 @@ other products sharing the same tag series, and the traps found along the way.
 ## Workspace
 
 `C:\OKS\ServerGen4` — Intel OKS / `cr` tooling, *not* Android `repo` (there is no `repo` command).
-The three repos that matter, all tracked on `main`:
+The sync covers every repo under the workspace root; the three that feed the release note are:
 
 | Dir | Repo | Notes |
 |---|---|---|
@@ -21,8 +21,9 @@ The three repos that matter, all tracked on `main`:
 | `FDBin` | firmware.boot.uefi.iafw.fdbinary | |
 | `SvRestricted` | firmware.boot.uefi.iafw.svrestricted | |
 
-Sync = `git fetch origin main --prune` + `git fetch origin --tags`, then fast-forward. **Tags must
-be fetched explicitly** — the release note ranges over BIOS tags.
+Per repo the sync is `git fetch origin --prune --tags --force` then `git merge --ff-only @{u}` — each
+repo onto *its own* upstream, since they don't all track `main` (Edk2 and Edk2Platforms are on
+`Downstream/master`). **Tags must be fetched explicitly** — the release note ranges over BIOS tags.
 
 **Caveat:** the `main_gen4` combo in `repo/Manifest.xml` pins SvRestricted to `release/ver8.26`, not
 `main`. `main` was requested anyway (2026-08-12), so a tree synced this way diverges from the
@@ -81,6 +82,93 @@ generator and opens the HTML in the browser. It also takes the two versions as a
 
 Progress goes to stderr, so `> note.log` keeps only the result path and `2> note.log` captures the
 full audit trail (every dropped commit and why).
+
+### Step by step — an actual run
+
+**1. See which BIOS versions exist.** Skip the sync here, it's just a tag listing.
+
+```
+C:\Work\DMR\AI\BIOS Release note> python generate_bios_release_note.py --no-sync --list-labels 8
+2026-08-09  OAKSTRM.0.RPB.0038.D.06
+2026-08-10  OAKSTRM.0.RPB.0038.D.07
+2026-08-10  OAKSTRM.0.RPB.0038.D.08
+2026-08-10  OAKSTRM.0.RPB.0038.D.09
+2026-08-10  OAKSTRM.0.RPB.0038.D.10
+2026-08-11  OAKSTRM.0.RPB.0038.D.11
+2026-08-11  OAKSTRM.0.RPB.0038.D.12
+2026-08-11  OAKSTRM.0.RPB.0038.D.13
+```
+
+**2. Pick the two versions and run it.** This is the whole job — sync, filter, fetch, render.
+
+```
+C:\Work\DMR\AI\BIOS Release note> python generate_bios_release_note.py 0038.D.09 0038.D.12
+```
+
+**3. Read the log.** Four blocks, in order:
+
+```
+== sync C:\OKS\ServerGen4  (6 repos)          <- every repo, fetch + tags + fast-forward
+[ok]   Edk2: Downstream/master up to date at 5e07bdb59c
+[ok]   Edk2Platforms: Downstream/master up to date at adddecbb0
+[ok]   FDBin: main up to date at cc41bf20d
+[ok]   Intel: main 31c56a024877 -> 9547d5f46660 (+4)
+[ok]   MemoryRasFirmware: main up to date at 3c517c0
+[ok]   SvRestricted: main up to date at 0a5cc262
+
+== range OAKSTRM.0.RPB.0038.D.09 .. OAKSTRM.0.RPB.0038.D.12   <- short labels expanded
+
+[Intel] 43 in range, 8 auto-bump, 35 candidates    <- per repo: raw / sys_cr / to be checked
+[FDBin] 0 in range, 0 auto-bump, 0 candidates
+[SvRestricted] 0 in range, 0 auto-bump, 0 candidates
+[hsdes] fetching 31 articles...                    <- one PowerShell process for all of them
+[hsdes] got 31/31 articles
+[hsdes] fetching 3 parents...                      <- parents, for the feature graph
+[hsdes] got 3/3 parents
+
+=> 3 DMR changes kept, 32 dropped, 8 auto-bump
+   [drop] 8800678a4582 COR SMT: JNC core MSR scope changes :: HSD-ES release = bios.oakstream_coralrapids_sp
+   [drop] c46eb56edb57 [PMR] Fix incorrect platform name    :: HSD-ES release = bios.summitville-palmridgeBTS
+   [drop] af781b5556f6 BIOS shall program SPD values        :: HSD-ES release = bios.titanlake_bx
+   ...                                             <- one line per excluded commit, with the reason
+
+Wrote C:\Work\DMR\AI\BIOS Release note\DMR_BIOS_Release_Note_OAKSTRM.0.RPB.0038.D.09_to_0038.D.12.html
+```
+
+Worth a look every time:
+
+- the `[ok]`/`[warn]`/`[keep]` sync lines — a repo that couldn't fast-forward still gets used, so a
+  stale repo silently means a stale note;
+- `got N/N articles` — a shortfall means HSD-ES auth or the network failed, and those commits then
+  fall back to the weaker build-scope heuristic;
+- the `[drop]` reasons — this is the audit trail for "why isn't my change in the note?".
+
+**4. Open the HTML.** Bootstrap and the icons come from a CDN and the search/modal are JS, so it has
+to be a browser — the IDE's text preview shows none of it.
+
+```
+C:\Work\DMR\AI\BIOS Release note> start "" "DMR_BIOS_Release_Note_OAKSTRM.0.RPB.0038.D.09_to_0038.D.12.html"
+```
+
+**5. Commit the report** (they're versioned here):
+
+```
+git add -A && git commit -m "Release note 0038.D.09..0038.D.12"
+```
+
+Steps 1-4 are exactly what `release_note.bat` does, if you'd rather double-click.
+
+### Re-running
+
+`--no-sync` skips the workspace sync, which is most of the wall-clock time when the tree is already
+current:
+
+```
+python generate_bios_release_note.py --no-sync 0038.D.09 0038.D.12
+```
+
+Output is reproducible — re-running the same range gives a byte-identical file apart from the
+`Generated:` timestamp.
 
 Files:
 
