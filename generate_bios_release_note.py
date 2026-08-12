@@ -808,7 +808,11 @@ def main():
 
     now = datetime.now()
     generated = f"{now.month}/{now.day}/{now.year}, {now.strftime('%I:%M:%S %p').lstrip('0')}"
-    out = Path(args.out) if args.out else Path(f"DMR_BIOS_Release_Note_{args.to_tag}.html")
+    # Both ends go in the name: two different ranges can share a to-label, and
+    # naming on the to-label alone silently overwrote the earlier report.
+    short_to = args.to_tag.split("RPB.")[-1]
+    out = Path(args.out) if args.out else \
+        Path(f"DMR_BIOS_Release_Note_{args.from_tag}_to_{short_to}.html")
     out.write_text(render(args.from_tag, args.to_tag, kept, per_repo, totals, generated),
                    encoding="utf-8")
     print(f"\nWrote {out.resolve()}")

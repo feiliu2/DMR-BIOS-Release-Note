@@ -57,8 +57,11 @@ python generate_bios_release_note.py 0038.D.09 0038.D.12
 ```
 
 That syncs the **entire** ServerGen4 workspace (every repo under the root, fetch + tags +
-fast-forward onto each repo's own upstream), then writes `DMR_BIOS_Release_Note_<to-label>.html`.
-Nothing else is needed — no Claude, no manual git.
+fast-forward onto each repo's own upstream), then writes
+`DMR_BIOS_Release_Note_<from-label>_to_<to-label>.html`. Nothing else is needed — no manual git.
+
+Both ends of the range are in the filename on purpose: two different ranges can end at the same
+label, and naming on the to-label alone overwrote the earlier report.
 
 Labels can be given short or long: `0038.D.09`, `38.D.9`, `38.D09`, or the full
 `OAKSTRM.0.RPB.0038.D.09`.
