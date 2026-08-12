@@ -150,13 +150,14 @@ to be a browser — the IDE's text preview shows none of it.
 C:\Work\DMR\AI\BIOS Release note> start "" "DMR_BIOS_Release_Note_OAKSTRM.0.RPB.0038.D.09_to_0038.D.12.html"
 ```
 
-**5. Commit the report** (they're versioned here):
+That's the whole run — the four steps above are exactly what `release_note.bat` does, if you'd rather
+double-click.
 
-```
-git add -A && git commit -m "Release note 0038.D.09..0038.D.12"
-```
-
-Steps 1-4 are exactly what `release_note.bat` does, if you'd rather double-click.
+**Generated reports are deliberately not committed** (`.gitignore` drops
+`DMR_BIOS_Release_Note_*.html`). They contain full internal commit messages, `@intel.com` addresses,
+`intel-restricted` PR links and HSD-ES article IDs, and this repo lives on public github.com. Keep
+them local or share them through an Intel-internal channel; re-running the same range reproduces a
+report byte-for-byte apart from the `Generated:` timestamp.
 
 ### Re-running
 

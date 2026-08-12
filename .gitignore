@@ -1,3 +1,7 @@
+# Generated reports stay local - they carry full internal commit messages,
+# @intel.com addresses, intel-restricted PR links and HSD-ES article IDs.
+DMR_BIOS_Release_Note_*.html
+
 *.log
 
 __pycache__/
