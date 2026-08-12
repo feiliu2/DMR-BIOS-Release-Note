@@ -10,6 +10,38 @@ python generate_bios_release_note.py 0038.D.09 0038.D.12
 Everything below is the detail: how the workspace is synced, how DMR changes are told apart from the
 other products sharing the same tag series, and the traps found along the way.
 
+## Using this on another machine
+
+**One line to change, and only if your workspace isn't at `C:\OKS\ServerGen4`:**
+
+```python
+WORKSPACE = Path(r"C:\OKS\ServerGen4")      # generate_bios_release_note.py, near the top
+```
+
+Or leave it alone and pass `--workspace D:\OKS\ServerGen4` on every run — the flag wins. If the path
+doesn't exist the script exits with `workspace not found: ... (pass --workspace)` rather than
+producing an empty report.
+
+Nothing else in the script is machine- or user-specific:
+
+- **HSD-ES needs no token or username.** `fetch_hsdes.ps1` uses `-UseDefaultCredentials`, i.e. your
+  own Windows domain credentials — you just need HSD-ES access. Without it the fetch fails and every
+  commit falls back to the much weaker build-scope heuristic, so check the `got N/N articles` line.
+- `REPOS` holds workspace *directory* names (`Intel`, `FDBin`, `SvRestricted`), fixed by the
+  manifest. A missing one prints `[skip]` and the run continues.
+- Paths are all relative: `fetch_hsdes.ps1` is located via `__file__`, scratch files via `tempfile`,
+  the report lands in the current directory, and `release_note.bat` uses `%~dp0`.
+
+Two environment prerequisites, neither of them in the Python:
+
+1. **`python` and `git` on `PATH`.** If you only have the `py` launcher (Microsoft Store Python),
+   change the two `python` calls in `release_note.bat` to `py`.
+2. **A working ServerGen4 workspace, already pulled with `cr`, with tags.** The script fetches tags
+   itself, but it can't conjure a tree that isn't there.
+
+Requirements in full: Python 3.7+ (stdlib only, no `pip install`), git, PowerShell (ships with
+Windows), and Windows domain credentials for HSD-ES.
+
 ## Workspace
 
 `C:\OKS\ServerGen4` — Intel OKS / `cr` tooling, *not* Android `repo` (there is no `repo` command).
@@ -179,9 +211,6 @@ Files:
   has no extra install.
 - `release_note.bat` — double-click wrapper.
 
-Requirements: Python 3.7+ (stdlib only — no pip install), git, PowerShell, and Windows domain
-credentials for HSD-ES.
-
 The sync only ever *fast-forwards*. A repo on a detached HEAD, on a branch with no upstream, or one
 that has diverged is fetched and then left alone with a `[warn]`/`[keep]` line — so a PR branch is
 never disturbed. If a repo can't fast-forward, the note is still generated from whatever that repo
@@ -233,8 +262,9 @@ Useful HSD-ES fields: `release`, `release_affected`, `component`, `component_aff
 ## Output format
 
 Mirrors the internal release-notes web tool: Bootstrap 5 GitHub-style commit list, sticky ctrl+k
-search, per-commit modal, HSD-ES feature graph, PR link, label footer. Reference sample:
-`C:\Users\feiliu2\Downloads\release-notes-2026-08-12.html`.
+search, per-commit modal, HSD-ES feature graph, PR link, label footer. The format contract is a
+sample exported from that web tool — export one yourself and diff against it if you need to change
+the layout.
 
 **Match that reference exactly — do not add sections.** A version that added avatars, a commit-date
 badge, a commit hash, a "DMR filter" callout, a per-repo table and a release-pattern line was
@@ -256,12 +286,9 @@ Two known quirks of the reference:
 
 ## Other notes
 
-- `gh auth status` is broken on this machine ("The token in keyring is invalid"), so there's no
-  GitHub API. PR links come from the HSD-ES `code_review_link` field instead. There are no merge
-  commits in these ranges, so PR numbers aren't derivable from git either.
+- PR links come from the HSD-ES `code_review_link` field, not the GitHub API — `gh` was unusable
+  when this was written ("The token in keyring is invalid"). There are no merge commits in these
+  ranges either, so PR numbers aren't derivable from git.
 - PowerShell and Git Bash disagree about `/tmp`: `-Out /tmp/x.json` from PowerShell lands in
-  `C:\Users\feiliu2\AppData\Local\Temp\x.json`. The script passes Windows paths from
-  `tempfile.mkdtemp()`.
-- Sibling folders under `C:\Work\DMR\AI\` (`DMR Weekly Report`, `Native DMR Weekly Report`) are a
-  **different** deliverable — IFWI release status scraped from the FIV portal, not source-derived
-  release notes.
+  `%LOCALAPPDATA%\Temp\x.json`, not `C:\tmp`. The script passes Windows paths from
+  `tempfile.mkdtemp()` for that reason — don't "simplify" them to POSIX paths.
