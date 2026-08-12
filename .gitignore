@@ -1,7 +1,3 @@
-# Generated reports. They embed internal commit messages and HSD-ES data, and
-# they are reproducible from the two BIOS labels, so they are not versioned.
-DMR_BIOS_Release_Note_*.html
-release-notes-*.html
 *.log
 
 __pycache__/
